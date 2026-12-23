@@ -4,7 +4,7 @@ import path from 'node:path'
 import { Effect } from 'effect'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createCompiler } from '#compiler/compile'
-import { complete } from '#lib/completions'
+import { complete, explain } from '#lib/completions'
 import { EXAMPLES } from '#lib/examples'
 import { CONSTRUCTORS, METHODS, STD } from '#lib/std'
 
@@ -76,6 +76,23 @@ describe('complete', () => {
 
   it('reads parameters with parentheses in their type', () => {
     expect(at('fn f(pair: (u64, u64), name: str) { nam| }')).toContain('name')
+  })
+
+  it('explains the name under the cursor', () => {
+    function hover(marked: string) {
+      const offset = marked.indexOf('|')
+
+      return explain(marked.slice(0, offset) + marked.slice(offset + 1), offset)?.code
+    }
+
+    expect(hover(`${PROGRAM}fn f(s: Sample) { s.na|me }`)).toBe('name: str')
+    expect(hover(`${PROGRAM}fn f(s: Sam|ple) {}`)).toBe('struct Sample {\n    name: str,\n    cells: Vec<u64>,\n}')
+    expect(hover('fn f() { let a = "x"\n a.star|ts_with("y") }')).toBe('fn starts_with(str) -> bool')
+    expect(hover('fn f() { std.sys.Stdio.write_|out("") }')).toBe('fn write_out([u8]) fails { std.sys.IoError }')
+    expect(hover('fn f(a: u64) {}\nfn g() { let a = "x"\n |a }')).toBe('a: str')
+    expect(hover('fn f() { unknown.le|n() }')).toBeUndefined()
+    expect(hover('// std.sys.Stdio.write_|out')).toBeUndefined()
+    expect(hover('fn f() { let a = 1\n "a|" }')).toBeUndefined()
   })
 
   it('survives every example at every position', () => {

@@ -7,6 +7,7 @@ import { useCodeStore } from '#lib/atoms/code'
 import { editorAtom } from '#lib/atoms/globals'
 import { runAtom } from '#lib/atoms/run'
 import { DARK_THEME, highlighterReady, LIGHT_THEME, registerBlood } from '#lib/blood'
+import { checkAtom, useCheck } from '#lib/check'
 import { MenuBar } from './menu-bar'
 
 export function Editor() {
@@ -29,6 +30,7 @@ function BloodEditor() {
   const { resolvedTheme } = useTheme()
 
   useMarkers(code)
+  const check = useCheck()
 
   const setEditor = useSetAtom(editorAtom)
 
@@ -42,7 +44,13 @@ function BloodEditor() {
         editor: editor as unknown as monaco.editor.IStandaloneCodeEditor,
         monaco: instance as unknown as typeof monaco,
       })}
-      onChange={value => value !== undefined && setCode(value)}
+      onChange={(value) => {
+        if (value === undefined)
+          return
+
+        setCode(value)
+        check(value)
+      }}
       value={code}
       options={{
         readOnly: Boolean(viewed),
@@ -68,10 +76,11 @@ function BloodEditor() {
   )
 }
 
-/** underlines what the compiler refused, until the code it saw changes */
+/** underlines what the compiler refused and says why after the line, until the code it saw changes */
 function useMarkers(code: string) {
   const mounted = useAtomValue(editorAtom)
   const run = useAtomValue(runAtom)
+  const checked = useAtomValue(checkAtom)
 
   useEffect(() => {
     const model = mounted?.editor.getModel()
@@ -79,23 +88,43 @@ function useMarkers(code: string) {
     if (!mounted || !model)
       return
 
-    const isFresh = (run.phase === 'running' || run.phase === 'done') && run.code === code
-    const diagnostics = isFresh ? run.result.diagnostics : []
+    const { MarkerSeverity, editor } = mounted.monaco
+    const compiled = (run.phase === 'running' || run.phase === 'done') && run.code === code ? run.result : undefined
+    const diagnostics = compiled?.diagnostics ?? (checked?.code === code ? checked.diagnostics : [])
 
-    mounted.monaco.editor.setModelMarkers(model, 'blood', diagnostics.flatMap(({ line, column = 1, message, severity }) => {
-      if (line === undefined || line > model.getLineCount())
-        return []
+    const placed = diagnostics.flatMap(({ line, column = 1, message, severity }) =>
+      line === undefined || line > model.getLineCount() ? [] : [{ line, column, message, severity }])
 
-      const word = model.getWordAtPosition({ lineNumber: line, column })
+    editor.setModelMarkers(model, 'blood', placed.map(({ line, column, message, severity }) => ({
+      message,
+      severity: severity === 'error' ? MarkerSeverity.Error : MarkerSeverity.Warning,
+      startLineNumber: line,
+      startColumn: column,
+      endLineNumber: line,
+      endColumn: model.getWordAtPosition({ lineNumber: line, column })?.endColumn ?? column + 1,
+    })))
+
+    // one a line, the rest are in the hover and the output
+    const lines = new Map(placed.toReversed().map(diagnostic => [diagnostic.line, diagnostic]))
+
+    const notes = mounted.editor.createDecorationsCollection([...lines.values()].map(({ line, message, severity }) => {
+      const end = model.getLineMaxColumn(line)
+      const [summary = ''] = message.split('\n')
 
       return {
-        message,
-        severity: severity === 'error' ? mounted.monaco.MarkerSeverity.Error : mounted.monaco.MarkerSeverity.Warning,
-        startLineNumber: line,
-        startColumn: column,
-        endLineNumber: line,
-        endColumn: word?.endColumn ?? column + 1,
+        range: { startLineNumber: line, startColumn: end, endLineNumber: line, endColumn: end },
+        options: {
+          showIfCollapsed: true,
+          after: {
+            content: `\u00A0\u00A0\u00A0\u00A0${summary}`,
+            inlineClassName: `diagnostic-note diagnostic-note-${severity}`,
+            inlineClassNameAffectsLetterSpacing: true,
+            cursorStops: editor.InjectedTextCursorStops.None,
+          },
+        },
       }
     }))
-  }, [mounted, run, code])
+
+    return () => notes.clear()
+  }, [mounted, run, checked, code])
 }

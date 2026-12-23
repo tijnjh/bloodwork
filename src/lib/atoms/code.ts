@@ -13,7 +13,7 @@ function initialCode() {
 }
 
 const savedAtom = atom(initialCode())
-const viewedAtom = atom<Viewed | null>(null)
+export const viewedAtom = atom<Viewed | null>(null)
 
 export const currentAtom = atom((get) => {
   const viewed = get(viewedAtom)

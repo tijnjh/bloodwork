@@ -4,7 +4,7 @@ import { shikiToMonaco } from '@shikijs/monaco'
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import grammar from '../grammar/blood.tmLanguage.json'
-import { complete } from './completions'
+import { complete, explain } from './completions'
 
 interface Palette {
   background: string
@@ -109,9 +109,9 @@ export const highlighterReady = createHighlighterCore({
   ],
 })
 
-let completions: monaco.IDisposable | undefined
+let assists: monaco.IDisposable[] = []
 
-function registerCompletions({ languages }: typeof monaco) {
+function registerAssists({ languages }: typeof monaco) {
   const kinds: Record<Kind, monaco.languages.CompletionItemKind> = {
     keyword: languages.CompletionItemKind.Keyword,
     snippet: languages.CompletionItemKind.Snippet,
@@ -127,8 +127,10 @@ function registerCompletions({ languages }: typeof monaco) {
   const order: Record<Kind, number> = { variable: 0, field: 0, variant: 0, function: 1, type: 2, module: 2, keyword: 3, snippet: 4 }
 
   // the editor can mount again, and a second provider would list everything twice
-  completions?.dispose()
-  completions = languages.registerCompletionItemProvider('blood', {
+  for (const assist of assists)
+    assist.dispose()
+
+  const completion = languages.registerCompletionItemProvider('blood', {
     triggerCharacters: ['.'],
     provideCompletionItems(model, position) {
       const word = model.getWordUntilPosition(position)
@@ -152,6 +154,24 @@ function registerCompletions({ languages }: typeof monaco) {
       }
     },
   })
+
+  const hover = languages.registerHoverProvider('blood', {
+    provideHover(model, position) {
+      const found = explain(model.getValue(), model.getOffsetAt(position))
+
+      return found && {
+        contents: [{ value: `\`\`\`blood\n${found.code}\n\`\`\`` }],
+        range: {
+          startLineNumber: position.lineNumber,
+          endLineNumber: position.lineNumber,
+          startColumn: found.from + 1,
+          endColumn: found.to + 1,
+        },
+      }
+    },
+  })
+
+  assists = [completion, hover]
 }
 
 export function registerBlood(instance: typeof monaco, highlighter: Awaited<typeof highlighterReady>) {
@@ -175,5 +195,5 @@ export function registerBlood(instance: typeof monaco, highlighter: Awaited<type
     },
   })
   shikiToMonaco(highlighter, instance)
-  registerCompletions(instance)
+  registerAssists(instance)
 }

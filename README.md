@@ -12,6 +12,8 @@ sister project of [WebGround](https://github.com/tijnjh/webground), but for bloo
 - clean interface
 - VSCode's Monaco editor, with blood's own grammar
 - autocomplete for your own names, keywords and the parts of std that run here
+- hover a name to see what it is
+- errors show up after the line while you type
 - errors underlined where they happen, crashes show function names
 - dev and release builds
 - fast code sharing without an account

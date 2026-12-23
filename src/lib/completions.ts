@@ -194,7 +194,7 @@ type Declarations = ReturnType<typeof declarations>
 
 /** every name bound by `let`, `for` or a parameter, with its type when that is easy to see */
 function variables(code: string, { structs, functions }: Declarations) {
-  const found = new Map<string, string | undefined>()
+  const found: [at: number, name: string, type: string | undefined][] = []
 
   function typeOfValue(value: string) {
     if (value.startsWith('"'))
@@ -221,25 +221,25 @@ function variables(code: string, { structs, functions }: Declarations) {
     return built && (structs.has(built) || built in METHODS) ? built : undefined
   }
 
-  for (const [, name, type, value] of code.matchAll(/\blet\s+(\w+)[\t ]*(?::([^=\n]+))?(?:=(.*))?/g)) {
-    found.set(name!, type ? baseType(type) : typeOfValue(value?.trim() ?? ''))
+  for (const { index, 1: name, 2: type, 3: value } of code.matchAll(/\blet\s+(\w+)[\t ]*(?::([^=\n]+))?(?:=(.*))?/g)) {
+    found.push([index, name!, type ? baseType(type) : typeOfValue(value?.trim() ?? '')])
   }
 
-  for (const [, name] of code.matchAll(/\bfor\s+(\w+)\s+in\b/g)) {
-    found.set(name!, undefined)
+  for (const { index, 1: name } of code.matchAll(/\bfor\s+(\w+)\s+in\b/g)) {
+    found.push([index, name!, undefined])
   }
 
-  for (const [, list] of code.matchAll(/\bfn\s+[\w.]+(?:\s*<[^>\n]*>)?\s*\(((?:[^()]|\([^()]*\)){0,500})\)/g)) {
+  for (const { index, 1: list } of code.matchAll(/\bfn\s+[\w.]+(?:\s*<[^>\n]*>)?\s*\(((?:[^()]|\([^()]*\)){0,500})\)/g)) {
     for (const part of parts(list!)) {
       const match = /^(?:(?:mut|move)\s+)?(\w+)\s*:(.+)$/.exec(part)
 
       if (match) {
-        found.set(match[1]!, baseType(match[2]!))
+        found.push([index, match[1]!, baseType(match[2]!)])
       }
     }
   }
 
-  return found
+  return new Map(found.sort(([a], [b]) => a - b).map(([, name, type]) => [name, type]))
 }
 
 function inModule(path: string[]): Suggestion[] {
@@ -262,8 +262,8 @@ function inModule(path: string[]): Suggestion[] {
   })
 }
 
-/** after `something.` */
-function afterDot(path: string[], code: string): Suggestion[] {
+/** after `something.`, where `seen` is the code that names are taken from */
+function afterDot(path: string[], code: string, seen = code, guess = true): Suggestion[] {
   const [first, ...rest] = path
 
   if (first === 'std') {
@@ -271,7 +271,7 @@ function afterDot(path: string[], code: string): Suggestion[] {
   }
 
   const declared = declarations(code)
-  const known = variables(code, declared)
+  const known = variables(seen, declared)
   const name = path.at(-1)!
 
   function methodsOf(type: string): Suggestion[] {
@@ -309,7 +309,7 @@ function afterDot(path: string[], code: string): Suggestion[] {
 
   const found = type ? methodsOf(type) : []
 
-  if (found.length > 0) {
+  if (found.length > 0 || !guess) {
     return found
   }
 
@@ -353,15 +353,21 @@ function anywhere(code: string): Suggestion[] {
   ]
 }
 
+/** `line` ends in a comment, or in a string outside of `${}` */
+function isQuiet(line: string) {
+  const open = line.replace(/\$\{[^{}"]*\}/g, '').replace(/\\./g, '').replace(/"[^"]*"/g, '')
+  const quoted = open.includes('"') ? open.slice(open.indexOf('"')) : undefined
+
+  return quoted === undefined ? open.includes('//') : !quoted.includes('${')
+}
+
 /** what could go at `offset`, before filtering by what is typed there */
 export function complete(source: string, offset: number): Suggestion[] {
   const start = source.lastIndexOf('\n', offset - 1) + 1
-  // nothing to say in a comment, or in a string outside of `${}`
   const line = source.slice(start, offset).replace(/\$\{[^{}"]*\}/g, '')
-  const open = line.replace(/\\./g, '').replace(/"[^"]*"/g, '')
-  const quoted = open.includes('"') ? open.slice(open.indexOf('"')) : undefined
 
-  if ((quoted === undefined && open.includes('//')) || (quoted !== undefined && !quoted.includes('${'))) {
+  // nothing to say in a comment or a string
+  if (isQuiet(source.slice(start, offset))) {
     return []
   }
 
@@ -391,4 +397,76 @@ export function complete(source: string, offset: number): Suggestion[] {
   const row = /\b(needs|fails|provide)\s*\{[^{}]*$/.exec(before)?.[1]
 
   return row ? inRow(row, code) : anywhere(code)
+}
+
+function outline(head: string, lines: string[]) {
+  return `${head} {\n${lines.map(line => `    ${line}`).join('\n')}\n}`
+}
+
+function declaration(name: string, { structs, enums, services }: Declarations) {
+  const fields = structs.get(name)
+
+  if (fields)
+    return outline(`struct ${name}`, Object.entries(fields).map(([field, type]) => `${field}: ${type},`))
+
+  const variants = enums.get(name)
+
+  if (variants)
+    return outline(`enum ${name}`, variants.map(variant => `${variant},`))
+
+  const methods = services.get(name)
+
+  return methods && outline(`service ${name}`, Object.entries(methods).map(([method, signature]) => `fn ${method}${signature}`))
+}
+
+/** what the name at `offset` is, as a bit of blood, when that can be told without guessing */
+export function explain(source: string, offset: number) {
+  const start = source.lastIndexOf('\n', offset - 1) + 1
+  const newline = source.indexOf('\n', offset)
+  const end = newline < 0 ? source.length : newline
+  const head = /\w*$/.exec(source.slice(start, offset))![0]
+  const from = offset - head.length
+  const word = head + /^\w*/.exec(source.slice(offset, end))![0]
+  const before = source.slice(start, from)
+
+  if (!word || /^\d/.test(word) || isQuiet(before)) {
+    return
+  }
+
+  const code = bare(source)
+  // up to this line, so a name used again further down does not count
+  const seen = bare(source.slice(0, end))
+  const path = /(?:[a-z_]\w*\.)+$/i.exec(before)?.[0]
+  const declared = declarations(code)
+
+  function described() {
+    if (path) {
+      const member = afterDot(path.slice(0, -1).split('.'), code, seen, false).find(({ label }) => label === word)
+
+      if (member?.kind === 'variant')
+        return `${path}${word}`
+
+      if (member?.detail === undefined)
+        return
+
+      return member.kind === 'function' ? `fn ${word}${member.detail}` : member.kind === 'field' ? `${word}: ${member.detail}` : undefined
+    }
+
+    // `.Some` and the like, which could be anybody's
+    if (before.endsWith('.'))
+      return
+
+    const type = variables(seen, declared).get(word)
+
+    if (type)
+      return `${word}: ${type}`
+
+    const written = declared.functions.find(({ owner, name }) => !owner && name === word)
+
+    return written ? `fn ${word}${written.signature}` : declaration(word, declared)
+  }
+
+  const found = described()
+
+  return found === undefined ? undefined : { code: found, from: from - start, to: from - start + word.length }
 }

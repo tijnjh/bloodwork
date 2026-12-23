@@ -107,3 +107,17 @@
     background: color-mix(in oklab, var(--primary) 35%, transparent);
   }
 }
+
+/* what is wrong with a line, written after it */
+.monaco-editor .diagnostic-note {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.monaco-editor .diagnostic-note-error {
+  color: var(--destructive);
+}
+
+.monaco-editor .diagnostic-note-warning {
+  color: var(--warning);
+}
