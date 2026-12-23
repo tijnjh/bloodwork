@@ -14,6 +14,7 @@ sister project of [WebGround](https://github.com/tijnjh/webground), but for bloo
 - autocomplete for your own names, keywords and the parts of std that run here
 - hover a name to see what it is
 - errors show up after the line while you type
+- format with ⇧⌥F or from the menu, it indents and wraps long lines
 - errors underlined where they happen, crashes show function names
 - dev and release builds
 - fast code sharing without an account

@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import type { Example, LinkShareUnion } from '#lib/types'
 import { Effect } from 'effect'
 import { useAtomValue } from 'jotai'
-import { BookOpenIcon, DropletIcon, EllipsisIcon, LinkIcon, PencilIcon, ShareIcon, Trash2Icon } from 'lucide-react'
+import { BookOpenIcon, DropletIcon, EllipsisIcon, LinkIcon, PencilIcon, ShareIcon, Trash2Icon, WandSparklesIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useCodeStore } from '#lib/atoms/code'
+import { editorAtom } from '#lib/atoms/globals'
 import { compilerAtom } from '#lib/atoms/run'
 import { EXAMPLES } from '#lib/examples'
 import { useIsMobile } from '#lib/hooks'
@@ -44,9 +45,16 @@ export function MenuBar() {
 function MainMenu() {
   const { viewed, clearCode, restoreCode, code } = useCodeStore()
   const compiler = useAtomValue(compilerAtom)
+  const mounted = useAtomValue(editorAtom)
+  const [open, setOpen] = useState(false)
+
+  function format() {
+    setOpen(false)
+    mounted?.editor.getAction('editor.action.formatDocument')?.run()
+  }
 
   return (
-    <AdaptivePanel>
+    <AdaptivePanel popover={{ open, onOpenChange: setOpen }} drawer={{ open, onOpenChange: setOpen }}>
       <AdaptivePanelTrigger>
         <Button size="icon" variant="outline" aria-label="Toggle menu">
           <EllipsisIcon size={16} />
@@ -80,6 +88,11 @@ function MainMenu() {
           {!viewed && (
             <>
               <Separator className="my-2" />
+
+              <Button className="w-full" variant="outline" onClick={format}>
+                <WandSparklesIcon size={16} />
+                Format code
+              </Button>
 
               <AdaptivePanel>
                 <AdaptivePanelTrigger>

@@ -5,6 +5,7 @@ import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import grammar from '../grammar/blood.tmLanguage.json'
 import { complete, explain } from './completions'
+import { format } from './format'
 
 interface Palette {
   background: string
@@ -171,7 +172,11 @@ function registerAssists({ languages }: typeof monaco) {
     },
   })
 
-  assists = [completion, hover]
+  const formatting = languages.registerDocumentFormattingEditProvider('blood', {
+    provideDocumentFormattingEdits: model => [{ range: model.getFullModelRange(), text: format(model.getValue()) }],
+  })
+
+  assists = [completion, hover, formatting]
 }
 
 export function registerBlood(instance: typeof monaco, highlighter: Awaited<typeof highlighterReady>) {
