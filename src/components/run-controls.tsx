@@ -1,12 +1,12 @@
 import { ModeSwitcher } from './mode-switcher'
 import { RunButton } from './run-button'
 
-/** the build mode and the button that uses it, as one control */
+/** the build mode, next to the button that uses it */
 export function RunControls() {
   return (
-    <div className="flex">
-      <ModeSwitcher className="*:last:rounded-r-none!" />
-      <RunButton className="rounded-l-none" />
+    <div className="flex items-center gap-2">
+      <ModeSwitcher />
+      <RunButton />
     </div>
   )
 }

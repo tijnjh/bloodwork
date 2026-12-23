@@ -3,7 +3,7 @@ import { useAtom } from 'jotai'
 import { modeAtom } from '#lib/atoms/globals'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 
-export function ModeSwitcher({ className }: { className?: string }) {
+export function ModeSwitcher() {
   const [mode, setMode] = useAtom(modeAtom)
 
   return (
@@ -18,7 +18,6 @@ export function ModeSwitcher({ className }: { className?: string }) {
 
         setMode(next)
       }}
-      className={className}
       spacing={0}
     >
       <ModeTab mode="dev" title="Names the functions in a crash" />

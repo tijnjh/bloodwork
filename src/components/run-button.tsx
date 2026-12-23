@@ -5,14 +5,14 @@ import { useIsMobile } from '#lib/hooks'
 import { useRunner } from '#lib/runner'
 import { Button } from './ui/button'
 
-export function RunButton({ className }: { className?: string }) {
+export function RunButton() {
   const { phase, run, stop } = useRunner()
   const isMobile = useIsMobile()
   const setShowOutput = useSetAtom(showOutputAtom)
 
   if (phase === 'running') {
     return (
-      <Button variant="destructive" className={className} onClick={stop}>
+      <Button variant="destructive" onClick={stop}>
         <SquareIcon size={16} />
         Stop
       </Button>
@@ -21,7 +21,6 @@ export function RunButton({ className }: { className?: string }) {
 
   return (
     <Button
-      className={className}
       disabled={phase === 'compiling'}
       onClick={() => {
         run()
