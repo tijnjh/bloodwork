@@ -58,8 +58,9 @@ export class Compiler extends DurableObject<Env> {
     }
 
     if (!container.running) {
+      // no monitor(): while one is pending the object stays in memory, and the idle timeout only starts
+      // once it leaves
       container.start({ image, instance: 'standard-1', enableInternet: false })
-      this.ctx.waitUntil(container.monitor().catch(error => console.error(error)))
     }
 
     await container.setInactivityTimeout(IDLE_MS)
