@@ -1,0 +1,23 @@
+# Logs
+logs
+*.log
+pnpm-debug.log*
+
+node_modules
+dist
+dist-compiler
+dist-ssr
+*.local
+
+# blood packages and stores the compiler builds in
+.work
+
+# left over from tanstack start and wrangler
+.tanstack
+.wrangler
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store

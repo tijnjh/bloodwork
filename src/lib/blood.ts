@@ -1,0 +1,122 @@
+import type * as monaco from 'monaco-editor'
+import { shikiToMonaco } from '@shikijs/monaco'
+import { createHighlighterCore } from 'shiki/core'
+import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+import grammar from '../grammar/blood.tmLanguage.json'
+
+interface Palette {
+  background: string
+  foreground: string
+  lineNumber: string
+  muted: string
+  red: string
+  lineHighlight: string
+  indentGuide: string
+  comment: string
+  keyword: string
+  type: string
+  function: string
+  string: string
+  constant: string
+}
+
+function editorTheme(name: string, type: 'light' | 'dark', palette: Palette) {
+  function color(scope: string[], foreground: string, fontStyle?: string) {
+    return { scope, settings: fontStyle ? { foreground, fontStyle } : { foreground } }
+  }
+
+  // the editor option for brackets does not reach a model made before the editor, so color them alike
+  const brackets = Object.fromEntries(
+    [1, 2, 3, 4, 5, 6].map(level => [`editorBracketHighlight.foreground${level}`, palette.muted]),
+  )
+
+  return {
+    name,
+    type,
+    colors: {
+      'editor.background': palette.background,
+      'editor.foreground': palette.foreground,
+      'editorLineNumber.foreground': palette.lineNumber,
+      'editorLineNumber.activeForeground': palette.muted,
+      'editorCursor.foreground': palette.red,
+      'editor.selectionBackground': `${palette.red}40`,
+      'editor.lineHighlightBackground': palette.lineHighlight,
+      'editorIndentGuide.background1': palette.indentGuide,
+      ...brackets,
+    },
+    tokenColors: [
+      color(['comment'], palette.comment, 'italic'),
+      color(['keyword', 'storage'], palette.keyword),
+      color(['entity.name.type', 'support.type'], palette.type),
+      color(['entity.name.function'], palette.function),
+      color(['string'], palette.string),
+      color(['constant'], palette.constant),
+      color(['entity.name.attribute', 'punctuation.definition.annotation'], palette.muted),
+      color(['variable.interpolation', 'punctuation.section.embedded'], palette.type),
+    ],
+  }
+}
+
+export const DARK_THEME = 'bloodwork-dark'
+export const LIGHT_THEME = 'bloodwork-light'
+
+// monaco has no textmate support of its own. shiki runs blood's official grammar for it
+export const highlighterReady = createHighlighterCore({
+  engine: createJavaScriptRegexEngine(),
+  langs: [{ ...grammar, name: 'blood' }],
+  themes: [
+    editorTheme(DARK_THEME, 'dark', {
+      background: '#0f0a0b',
+      foreground: '#ece3e4',
+      lineNumber: '#4f4044',
+      muted: '#a08e91',
+      red: '#ff4d5e',
+      lineHighlight: '#ffffff06',
+      indentGuide: '#ffffff0d',
+      comment: '#7a686c',
+      keyword: '#ff6b78',
+      type: '#f2b36b',
+      function: '#ffc4ca',
+      string: '#b9d7a4',
+      constant: '#e9a5d0',
+    }),
+    editorTheme(LIGHT_THEME, 'light', {
+      background: '#fffbfb',
+      foreground: '#23161a',
+      lineNumber: '#c4b0b4',
+      muted: '#7a6468',
+      red: '#cf2238',
+      lineHighlight: '#46000f08',
+      indentGuide: '#46000f14',
+      comment: '#8f7a7e',
+      keyword: '#c01c34',
+      type: '#9a5b0f',
+      function: '#8e1f2f',
+      string: '#3f6b2a',
+      constant: '#9b2f7a',
+    }),
+  ],
+})
+
+export function registerBlood(instance: typeof monaco, highlighter: Awaited<typeof highlighterReady>) {
+  instance.languages.register({ id: 'blood' })
+  instance.languages.setLanguageConfiguration('blood', {
+    comments: { lineComment: '//' },
+    brackets: [
+      ['(', ')'],
+      ['[', ']'],
+      ['{', '}'],
+    ],
+    autoClosingPairs: [
+      { open: '(', close: ')' },
+      { open: '[', close: ']' },
+      { open: '{', close: '}' },
+      { open: '"', close: '"', notIn: ['string'] },
+    ],
+    indentationRules: {
+      increaseIndentPattern: /\{\s*$/,
+      decreaseIndentPattern: /^\s*\}/,
+    },
+  })
+  shikiToMonaco(highlighter, instance)
+}

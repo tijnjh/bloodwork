@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is([data-theme='dark'] *));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* dried blood black, warm text and one loud red */
+:root {
+  --background: #fffbfb;
+  --foreground: #23161a;
+  --card: #faf2f3;
+  --card-foreground: #23161a;
+  --popover: #ffffff;
+  --popover-foreground: #23161a;
+  --primary: #cf2238;
+  --primary-foreground: #ffffff;
+  --secondary: #f3e5e7;
+  --secondary-foreground: #23161a;
+  --muted: #f3e5e7;
+  --muted-foreground: #7a6468;
+  --accent: #f3e5e7;
+  --accent-foreground: #23161a;
+  --destructive: #cf2238;
+  --warning: #9a5b0f;
+  --success: #2c7a45;
+  --border: rgb(70 10 22 / 11%);
+  --input: rgb(70 10 22 / 16%);
+  --ring: #cf2238;
+  --radius: 0.625rem;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0f0a0b;
+  --foreground: #ece3e4;
+  --card: #161011;
+  --card-foreground: #ece3e4;
+  --popover: #161011;
+  --popover-foreground: #ece3e4;
+  --primary: #ff4d5e;
+  --primary-foreground: #0f0a0b;
+  --secondary: #2a2022;
+  --secondary-foreground: #ece3e4;
+  --muted: #2a2022;
+  --muted-foreground: #a08e91;
+  --accent: #2a2022;
+  --accent-foreground: #ece3e4;
+  --destructive: #ff4d5e;
+  --warning: #f2b36b;
+  --success: #8fd6a0;
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 14%);
+  --ring: #ff4d5e;
+}
+
+@theme {
+  --font-sans: MonoLisaText, system-ui;
+  --font-mono: MonoLisaCode, monospace;
+}
+
+@layer base {
+  * {
+    @apply touch-manipulation border-border outline-ring/50;
+  }
+  html,
+  body {
+    @apply fixed h-full w-full touch-manipulation overscroll-none;
+  }
+  #root {
+    @apply h-full;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+}
