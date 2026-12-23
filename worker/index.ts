@@ -46,9 +46,19 @@ export class Compiler extends DurableObject<Env> {
 
   private async start() {
     const container = this.ctx.container!
+    const image = container.images.compiler!
+
+    // a deploy leaves a running container alone, so one from the image before has to go
+    if (container.running) {
+      const running = (await container.inspect())?.image
+
+      // it is empty while still starting
+      if (running && running !== image)
+        await container.destroy()
+    }
 
     if (!container.running) {
-      container.start({ enableInternet: false })
+      container.start({ image, instance: 'standard-1', enableInternet: false })
       this.ctx.waitUntil(container.monitor().catch(error => console.error(error)))
     }
 
@@ -57,7 +67,7 @@ export class Compiler extends DurableObject<Env> {
     const port = container.getTcpPort(PORT)
     const deadline = Date.now() + START_TIMEOUT_MS
 
-    while (Date.now() < deadline) {
+    while (container.running && Date.now() < deadline) {
       try {
         const response = await port.fetch('http://compiler/health', { signal: AbortSignal.timeout(1000) })
         await response.body?.cancel()

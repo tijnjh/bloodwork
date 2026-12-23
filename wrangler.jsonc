@@ -12,13 +12,12 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // one compiler for everyone, which also caps what it can cost
+  // worker/ picks the size, and only ever starts one, which also caps what it can cost
   "containers": [
     {
       "class_name": "Compiler",
-      "image": "./Dockerfile",
-      "instance_type": "standard-1",
-      "max_instances": 1
+      "scheduling_policy": "durable_object",
+      "images": { "compiler": { "dockerfile": "./Dockerfile" } }
     }
   ],
   "durable_objects": {
