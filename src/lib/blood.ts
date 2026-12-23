@@ -1,8 +1,10 @@
 import type * as monaco from 'monaco-editor'
+import type { Kind } from './completions'
 import { shikiToMonaco } from '@shikijs/monaco'
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import grammar from '../grammar/blood.tmLanguage.json'
+import { complete } from './completions'
 
 interface Palette {
   background: string
@@ -42,6 +44,15 @@ function editorTheme(name: string, type: 'light' | 'dark', palette: Palette) {
       'editor.selectionBackground': `${palette.red}40`,
       'editor.lineHighlightBackground': palette.lineHighlight,
       'editorIndentGuide.background1': palette.indentGuide,
+      'editorWidget.background': palette.background,
+      'editorWidget.border': palette.lineNumber,
+      'editorSuggestWidget.selectedBackground': `${palette.red}26`,
+      'editorSuggestWidget.selectedForeground': palette.foreground,
+      'editorSuggestWidget.highlightForeground': palette.red,
+      'editorSuggestWidget.focusHighlightForeground': palette.red,
+      // one quiet color for the icons, instead of monaco's blues and purples
+      ...Object.fromEntries(['class', 'enumeratorMember', 'field', 'function', 'keyword', 'module', 'snippet', 'variable']
+        .map(kind => [`symbolIcon.${kind}Foreground`, palette.muted])),
       ...brackets,
     },
     tokenColors: [
@@ -98,6 +109,51 @@ export const highlighterReady = createHighlighterCore({
   ],
 })
 
+let completions: monaco.IDisposable | undefined
+
+function registerCompletions({ languages }: typeof monaco) {
+  const kinds: Record<Kind, monaco.languages.CompletionItemKind> = {
+    keyword: languages.CompletionItemKind.Keyword,
+    snippet: languages.CompletionItemKind.Snippet,
+    module: languages.CompletionItemKind.Module,
+    type: languages.CompletionItemKind.Class,
+    function: languages.CompletionItemKind.Function,
+    field: languages.CompletionItemKind.Field,
+    variable: languages.CompletionItemKind.Variable,
+    variant: languages.CompletionItemKind.EnumMember,
+  }
+
+  // your own names first, keywords and snippets last
+  const order: Record<Kind, number> = { variable: 0, field: 0, variant: 0, function: 1, type: 2, module: 2, keyword: 3, snippet: 4 }
+
+  // the editor can mount again, and a second provider would list everything twice
+  completions?.dispose()
+  completions = languages.registerCompletionItemProvider('blood', {
+    triggerCharacters: ['.'],
+    provideCompletionItems(model, position) {
+      const word = model.getWordUntilPosition(position)
+      const range = {
+        startLineNumber: position.lineNumber,
+        endLineNumber: position.lineNumber,
+        startColumn: word.startColumn,
+        endColumn: word.endColumn,
+      }
+
+      return {
+        suggestions: complete(model.getValue(), model.getOffsetAt(position)).map(({ label, kind, detail, snippet }) => ({
+          label,
+          detail,
+          range,
+          kind: kinds[kind],
+          sortText: `${order[kind]}${label}`,
+          insertText: snippet ?? label,
+          insertTextRules: snippet ? languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
+        })),
+      }
+    },
+  })
+}
+
 export function registerBlood(instance: typeof monaco, highlighter: Awaited<typeof highlighterReady>) {
   instance.languages.register({ id: 'blood' })
   instance.languages.setLanguageConfiguration('blood', {
@@ -119,4 +175,5 @@ export function registerBlood(instance: typeof monaco, highlighter: Awaited<type
     },
   })
   shikiToMonaco(highlighter, instance)
+  registerCompletions(instance)
 }

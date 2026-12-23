@@ -58,6 +58,8 @@ function BloodEditor() {
         minimap: { enabled: false },
         tabSize: 4,
         tabCompletion: 'on',
+        // so enter at the end of a line stays a new line
+        acceptSuggestionOnEnter: 'smart',
         fontFamily: 'MonoLisaCode',
         fontLigatures: true,
         fixedOverflowWidgets: true,
